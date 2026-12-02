@@ -93,6 +93,9 @@
       .static-pin{position:absolute;transform:translate(-50%,-100%);z-index:2}
       .static-chip{position:absolute;top:10px;left:10px;z-index:3;background:var(--surface);border:1px solid var(--brand);color:var(--brand-strong);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:800;box-shadow:var(--shadow)}
       .map-foot{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+      .map-team-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:11px 14px;border-top:1px solid var(--brand);background:var(--brand-soft);font-size:14px}
+      .map-team-status[hidden]{display:none}
+      .map-team-status .btn{padding:7px 14px;font-size:13.5px;min-height:36px;margin-left:auto}
       .legend-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
       .side{display:flex;flex-direction:column;gap:14px}
       .side .card{padding:16px}
@@ -297,6 +300,10 @@
               <span><i class="legend-dot" style="background:var(--red)"></i>Belum operasional (2)</span>
               <span><i class="legend-dot" style="background:#15211c"></i>Kantor Kecamatan Soreang</span>
             </div>
+            <div class="map-team-status" id="mapTeamStatus" role="status" hidden>
+              <span id="mapTeamStatusText"></span>
+              <button class="btn plain" id="btnResetPinsMap" type="button">Tampilkan semua pin</button>
+            </div>
           </div>
           <div class="side">
             <div class="card">
@@ -380,7 +387,7 @@
       <section aria-labelledby="h-rencana">
         <div class="sec-head">
           <h2 id="h-rencana">Rekomendasi inspeksi kecamatan</h2>
-          <p>Bawaan awal, jadwal disusun berdasarkan <b>kelompok arah/wilayah</b>: dapur dikelompokkan mengikuti arah mata angin dari kantor kecamatan, lalu diurutkan dari yang terdekat di dalam kelompoknya; rute tiap tim kemudian diurutkan antar-dapur terdekat agar perjalanan efisien. Tersedia juga dasar pengurutan <b>berdasarkan jalur jalan</b>: dapur dikelompokkan per koridor jalan utama dari kantor kecamatan — Timur (Banjaran–Gading Tutuka), Utara (Soroja–Parungserab), Barat (Ciwidey–Cipatik), dan Selatan (Legok Kole–Panyirapan) — lalu diurutkan dari yang terdekat di dalam koridornya, supaya satu tim menyusuri satu jalur yang sama dan tidak bolak-balik antararah. Jumlah dapur per tim per hari <b>dihitung otomatis</b> dari total dapur ÷ (jumlah tim × jumlah hari) — ubah jumlah tim atau jumlah hari, dan pembagian serta jadwalnya terhitung ulang seketika. Bawaan awal: <b>5 tim, 1 hari, 20 dapur → 4 dapur per tim</b>. Hasil jadwal tampil dalam <b>satu kartu hasil</b> di bawah — <b>klik blok tim</b> pada kartu tersebut untuk menampilkan pin-pin dapur tim itu di peta: pin tim yang dipilih tampil besar dan berbingkai, pin dapur lain meredup, dan tampilan bergulir ke peta. Klik blok yang sama sekali lagi, atau tombol “Tampilkan semua pin”, untuk mengembalikan semua pin seperti semula.</p>
+          <p>Bawaan awal, jadwal disusun berdasarkan <b>kelompok arah/wilayah</b>: dapur dikelompokkan mengikuti arah mata angin dari kantor kecamatan, lalu diurutkan dari yang terdekat di dalam kelompoknya; rute tiap tim kemudian diurutkan antar-dapur terdekat agar perjalanan efisien. Tersedia juga dasar pengurutan <b>berdasarkan jalur jalan</b>: dapur dikelompokkan per koridor jalan utama dari kantor kecamatan — Timur (Banjaran–Gading Tutuka), Utara (Soroja–Parungserab), Barat (Ciwidey–Cipatik), dan Selatan (Legok Kole–Panyirapan) — lalu diurutkan dari yang terdekat di dalam koridornya, supaya satu tim menyusuri satu jalur yang sama dan tidak bolak-balik antararah. Jumlah dapur per tim per hari <b>dihitung otomatis</b> dari total dapur ÷ (jumlah tim × jumlah hari) — ubah jumlah tim atau jumlah hari, dan pembagian serta jadwalnya terhitung ulang seketika. Bawaan awal: <b>5 tim, 1 hari, 20 dapur → 4 dapur per tim</b>. Hasil jadwal tampil dalam <b>satu kartu hasil</b> di bawah — <b>klik blok tim</b> pada kartu tersebut untuk menampilkan pin-pin dapur tim itu di peta: pin tim yang dipilih tampil besar dan berbingkai, pin dapur lain meredup, dan tampilan bergulir ke peta. Klik blok yang sama sekali lagi, atau tombol “Tampilkan semua pin” — yang muncul tepat di bawah peta dan di atas kartu hasil — untuk mengembalikan semua pin seperti semula.</p>
         </div>
         <div class="card planner">
           <div class="controls">
@@ -527,7 +534,7 @@
       }
       var STRATEGI_LABEL = { jarak: "jarak dari kantor kecamatan", jalur: "jalur jalan (koridor rute)", wilayah: "kelompok arah/wilayah", manfaat: "penerima manfaat terbesar" };
 
-      var state = { radius: 2, selected: 1, sort: "jarak" };
+      var state = { radius: Infinity, selected: 1, sort: "jarak" };
       // Indeks tempat di peta (== nomor prioritas dapur) milik tim inspeksi yang
       // pinnya sedang ditampilkan dari kartu hasil; null = tidak ada tim dipilih.
       var teamPinSet = null;
@@ -717,6 +724,7 @@
           var h = b.querySelector(".pin-hint"); if (h) h.textContent = "Tampilkan pin di peta";
         });
         var st = document.getElementById("planMapStatus"); if (st) st.hidden = true;
+        var ms = document.getElementById("mapTeamStatus"); if (ms) ms.hidden = true;
         applyTeamPinsToDom();
         // Gambar ulang pin lewat pilihan saat ini agar sorotan tim bersih.
         if (mapHandle && mapHandle.selectPlace) { try { mapHandle.selectPlace(state.selected); } catch (e) {} }
@@ -742,6 +750,9 @@
           "Pin Tim " + blk.getAttribute("data-tim") + " · Hari ke-" + blk.getAttribute("data-day") + " (" + prios.length + " dapur) sedang ditampilkan di peta: " +
           prios.map(function (p) { return "#" + p + " " + byPrio[p].nama; }).join(", ") + ".";
         document.getElementById("planMapStatus").hidden = false;
+        document.getElementById("mapTeamStatusText").textContent =
+          "Pin Tim " + blk.getAttribute("data-tim") + " · Hari ke-" + blk.getAttribute("data-day") + " (" + prios.length + " dapur) sedang ditampilkan di peta.";
+        document.getElementById("mapTeamStatus").hidden = false;
         var box = document.querySelector(".map-box");
         if (box) box.scrollIntoView({ block: "start", behavior: "smooth" });
       }
@@ -1164,6 +1175,7 @@
         document.getElementById(id).addEventListener("change", buildPlan);
       });
       document.getElementById("btnResetPins").addEventListener("click", function () { clearTeamPins(); });
+      document.getElementById("btnResetPinsMap").addEventListener("click", function () { clearTeamPins(); });
       document.getElementById("btnPrioritas").addEventListener("click", function () {
         var w = document.getElementById("prioWrap");
         var show = w.style.display === "none";
